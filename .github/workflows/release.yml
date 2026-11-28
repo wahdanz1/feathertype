@@ -84,6 +84,8 @@ jobs:
   publish-release:
     needs: [create-release, build]
     runs-on: ubuntu-latest
+    # Waits for a reviewer's approval, so the draft can be checked before it goes public.
+    environment: release
     permissions:
       contents: write
     steps:

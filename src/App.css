@@ -78,6 +78,17 @@ html.is-editor #root {
   background-color: var(--color-editor-bg);
   font-size: 16px;
   line-height: 1.6;
+  /* break-word, not anywhere: a long word still widens its table cell, so tables scroll instead of squeezing. */
+  overflow-wrap: break-word;
+}
+
+/* Off-screen chunks skip layout and paint. A chunk contains its children's margins, so chunks start only at blocks
+   with no top margin (FLUSH_TOP in src/lib/preview/reveal.ts), which keeps the spacing of an uncontained page. */
+.preview-chunk {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 40rem;
+  /* Containment clips at the chunk edge, so a wide table scrolls inside its chunk instead of being cut off. */
+  overflow-x: auto;
 }
 
 .markdown-preview h1 {

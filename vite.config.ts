@@ -82,7 +82,7 @@ function chunkFileName(chunk: { name: string; moduleIds: string[] }): string {
   return `assets/${lib ?? chunk.name}-[hash].js`;
 }
 
-// The desktop app ships its files locally, so it gets no service worker, manifest or theme-color.
+// The desktop app ships its files locally, so it gets no service worker or theme-color.
 // Disabled rather than left out, so `virtual:pwa-register` still resolves (to a no-op) there.
 function webApp(mode: string): Plugin[] {
   const isDesktop = mode === "tauri";
@@ -97,21 +97,8 @@ function webApp(mode: string): Plugin[] {
       disable: isDesktop,
       registerType: "prompt",
       injectRegister: false,
-      manifest: {
-        name: "FeatherType",
-        short_name: "FeatherType",
-        id: "/",
-        start_url: "/editor",
-        scope: "/",
-        display: "standalone",
-        theme_color: background,
-        background_color: background,
-        icons: [
-          { src: "/pwa-192.png", sizes: "192x192", type: "image/png" },
-          { src: "/pwa-512.png", sizes: "512x512", type: "image/png" },
-          { src: "/pwa-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
-        ],
-      },
+      // A website with offline loading, not an installable app: the desktop app covers installing.
+      manifest: false,
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg}"],
         globIgnores: ["assets/mammoth-*.js", "assets/docx-*.js"],

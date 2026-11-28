@@ -178,6 +178,11 @@ html.light-theme {
     @apply flex items-center justify-center h-full text-theme-text-muted;
   }
 
+  /* === Update prompt: sits above the editor status bar === */
+  .update-prompt {
+    @apply fixed bottom-10 right-4 z-50 max-w-[calc(100%-2rem)] px-4 py-3 text-sm;
+  }
+
   /* === Dialog === */
   .dialog {
     @apply m-auto p-0 w-[calc(100%-2rem)] overflow-hidden rounded-xl text-inherit;

@@ -47,8 +47,14 @@ jobs:
       - name: Check bundle
         run: pnpm check:bundle
 
+      - name: Check offline support (web)
+        run: pnpm check:pwa web
+
       - name: Build (tauri)
         run: pnpm exec vite build --mode tauri
+
+      - name: Check no service worker (tauri)
+        run: pnpm check:pwa tauri
 
   rust:
     runs-on: ubuntu-22.04

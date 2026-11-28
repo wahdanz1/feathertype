@@ -41,6 +41,14 @@ export function safeUrl(value: string): string {
   return '';
 }
 
+// Word imports embed their pictures as data URIs; an <img> can't run script, so these are safe to keep there.
+const dataImage = /^data:image\/[a-z0-9.+-]+[;,]/i;
+
+function safeAttribute(tagName: string, name: string, value: string): string {
+  if (tagName === 'img' && name === 'src' && dataImage.test(value)) return value;
+  return safeUrl(value);
+}
+
 /** Applies react-markdown's defaults (raw HTML shown as text, unsafe URLs emptied) and returns the node count. */
 function clean(node: Nodes): number {
   delete node.position;
@@ -50,7 +58,7 @@ function clean(node: Nodes): number {
       if (!Object.prototype.hasOwnProperty.call(node.properties, name)) continue;
       const tags = urlAttributes[name];
       if (tags === null || tags.includes(node.tagName)) {
-        node.properties[name] = safeUrl(String(node.properties[name] || ''));
+        node.properties[name] = safeAttribute(node.tagName, name, String(node.properties[name] || ''));
       }
     }
   }

@@ -17,6 +17,7 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({ ask: desktop.ask, open: vi.fn(), s
 
 import { useUnsavedChangesGuard } from './useUnsavedChangesGuard';
 import { flushPersistedState, useEditorStore } from '../store/useEditorStore';
+import { getUpdateStatus, offerUpdate, resetAppUpdateForTests } from '../lib/appUpdate';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -61,6 +62,20 @@ describe('web unload guard', () => {
     expect(unload()).toBe(true);
     setDirty(false);
     expect(unload()).toBe(false);
+  });
+
+  it('holds an app update back while a tab is dirty', async () => {
+    resetAppUpdateForTests();
+    offerUpdate(async () => {});
+    await mount(false);
+    setDirty(true);
+    expect(getUpdateStatus()).toBe('blocked');
+    setDirty(false);
+    expect(getUpdateStatus()).toBe('ready');
+    setDirty(true);
+    act(() => root.unmount());
+    expect(getUpdateStatus()).toBe('ready');
+    root = createRoot(document.createElement('div'));
   });
 });
 

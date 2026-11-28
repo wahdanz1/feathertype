@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { ask } from '@tauri-apps/plugin-dialog';
 import { flushPersistedState, useEditorStore } from '../store/useEditorStore';
+import { setUnsavedWork } from '../lib/appUpdate';
 
 const hasDirtyTabs = () => useEditorStore.getState().tabs.some((tab) => tab.isDirty);
 
@@ -49,6 +50,13 @@ export function useUnsavedChangesGuard(isDesktop: boolean) {
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+    const syncUnsavedWork = () => setUnsavedWork(hasDirtyTabs());
+    syncUnsavedWork();
+    const unsubscribe = useEditorStore.subscribe(syncUnsavedWork);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      unsubscribe();
+      setUnsavedWork(false);
+    };
   }, [isDesktop]);
 }

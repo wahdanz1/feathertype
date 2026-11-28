@@ -1,9 +1,11 @@
 /// <reference types="vitest/config" />
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { defineConfig, transformWithEsbuild, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { VitePWA } from "vite-plugin-pwa";
 
 const THEME_SOURCE = fileURLToPath(new URL("./src/lib/documentTheme.ts", import.meta.url));
 const THEME_SCRIPT = "theme-init.js";
@@ -64,11 +66,90 @@ function chunkGraph(): Plugin {
   };
 }
 
+const GLOBALS_CSS = fileURLToPath(new URL("./src/globals.css", import.meta.url));
+
+function colorToken(name: string): string {
+  const match = readFileSync(GLOBALS_CSS, "utf8").match(new RegExp(`--color-${name}:\\s*(#[0-9a-f]{3,8})\\b`, "i"));
+  if (!match) throw new Error(`globals.css has no hex value for --color-${name}`);
+  return match[1];
+}
+
+// Kept out of the precache: only .docx import/export needs them, so they are cached on first use instead.
+const OFFICE_LIB = /[\\/]node_modules[\\/](mammoth|docx)[\\/]/;
+
+function chunkFileName(chunk: { name: string; moduleIds: string[] }): string {
+  const lib = chunk.moduleIds.map((id) => OFFICE_LIB.exec(id)?.[1]).find(Boolean);
+  return `assets/${lib ?? chunk.name}-[hash].js`;
+}
+
+// The desktop app ships its files locally, so it gets no service worker, manifest or theme-color.
+// Disabled rather than left out, so `virtual:pwa-register` still resolves (to a no-op) there.
+function webApp(mode: string): Plugin[] {
+  const isDesktop = mode === "tauri";
+  const background = colorToken("editor-bg");
+  return [
+    {
+      name: "feathertype-theme-color",
+      transformIndexHtml: () =>
+        isDesktop ? [] : [{ tag: "meta", attrs: { name: "theme-color", content: background }, injectTo: "head" }],
+    },
+    VitePWA({
+      disable: isDesktop,
+      registerType: "prompt",
+      injectRegister: false,
+      manifest: {
+        name: "FeatherType",
+        short_name: "FeatherType",
+        id: "/",
+        start_url: "/editor",
+        scope: "/",
+        display: "standalone",
+        theme_color: background,
+        background_color: background,
+        icons: [
+          { src: "/pwa-192.png", sizes: "192x192", type: "image/png" },
+          { src: "/pwa-512.png", sizes: "512x512", type: "image/png" },
+          { src: "/pwa-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        ],
+      },
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,svg}"],
+        globIgnores: ["assets/mammoth-*.js", "assets/docx-*.js"],
+        navigateFallback: "index.html",
+        // Direct requests for files (og-image.png, sw.js) must not get the app shell.
+        navigateFallbackDenylist: [/\/[^/]+\.[^/]+$/],
+        runtimeCaching: [
+          {
+            urlPattern: ({ sameOrigin, url }) => sameOrigin && /^\/assets\/(mammoth|docx)-/.test(url.pathname),
+            handler: "CacheFirst",
+            options: { cacheName: "office-libs", expiration: { maxEntries: 4 } },
+          },
+          {
+            urlPattern: ({ url }) => url.origin === "https://api.github.com" && url.pathname.endsWith("/releases"),
+            handler: "NetworkFirst",
+            options: {
+              cacheName: "github-releases",
+              networkTimeoutSeconds: 5,
+              expiration: { maxEntries: 1, maxAgeSeconds: 7 * 24 * 60 * 60 },
+            },
+          },
+        ],
+      },
+    }),
+  ];
+}
+
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
-export default defineConfig(async () => ({
-  plugins: [react(), tailwindcss(), prePaintTheme(), chunkGraph()],
+export default defineConfig(async ({ mode }) => ({
+  plugins: [react(), tailwindcss(), prePaintTheme(), chunkGraph(), ...webApp(mode)],
+
+  build: {
+    rollupOptions: {
+      output: { chunkFileNames: chunkFileName },
+    },
+  },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

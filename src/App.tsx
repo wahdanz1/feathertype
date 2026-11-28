@@ -9,6 +9,7 @@ import {
 import { ScrollToTop } from './components/layout/ScrollToTop';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
+import { UpdatePrompt } from './components/layout/UpdatePrompt';
 import { cn } from './lib/utils';
 import { isEditorRoute, syncDocumentTheme } from './lib/documentTheme';
 import './App.css';
@@ -40,6 +41,7 @@ function RootLayout() {
       </main>
 
       {!isEditor && <Footer />}
+      <UpdatePrompt />
     </div>
   );
 }

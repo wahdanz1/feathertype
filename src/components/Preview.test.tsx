@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { Preview } from './Preview';
 import { useEditorStore } from '../store/useEditorStore';
+import { createParseService, type ParseRequest, type ParseResult } from '../lib/preview/protocol';
+import { generateMarkdown } from '../lib/preview/sampleMarkdown';
 
 vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn(() => Promise.resolve()) }));
 
@@ -124,5 +126,64 @@ describe('Preview links', () => {
       click(link(name));
     }
     expect(openUrl).not.toHaveBeenCalled();
+  });
+});
+
+describe('Preview of a large document', () => {
+  class InProcessWorker {
+    onmessage: ((event: MessageEvent<ParseResult>) => void) | null = null;
+    onerror = null;
+    private receive = createParseService((data) => setTimeout(() => this.onmessage?.({ data } as MessageEvent<ParseResult>), 0));
+    postMessage(request: ParseRequest) {
+      this.receive(request);
+    }
+    terminate() {
+      this.onmessage = null;
+    }
+  }
+
+  const big = generateMarkdown(300_000);
+  const settle = () => {
+    for (let i = 0; i < 1000 && vi.getTimerCount() > 0; i++) act(() => vi.runOnlyPendingTimers());
+  };
+
+  beforeEach(() => {
+    vi.stubGlobal('Worker', InProcessWorker);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('parses in the worker and mounts the document a step at a time', () => {
+    mount(big);
+    expect(container.querySelectorAll('h2')).toHaveLength(0);
+
+    // One timer for the worker to parse, one for its reply.
+    act(() => vi.runOnlyPendingTimers());
+    act(() => vi.runOnlyPendingTimers());
+    const firstStep = container.querySelectorAll('h2').length;
+    expect(firstStep).toBeGreaterThan(0);
+
+    settle();
+    const total = big.match(/^## /gm)!.length;
+    expect(firstStep).toBeLessThan(total / 4);
+    expect(container.querySelectorAll('h2')).toHaveLength(total);
+  });
+
+  it('reuses the DOM of every block an edit did not touch', () => {
+    mount(big);
+    settle();
+    const before = [...container.querySelectorAll('.preview-chunk > *')];
+    const edited = container.querySelectorAll('h2')[99];
+
+    setContent(big.replace('## Section 100:', '## Section 100 edited:'));
+    settle();
+
+    const after = [...container.querySelectorAll('.preview-chunk > *')];
+    expect(after).toHaveLength(before.length);
+    const replaced = after.filter((el, i) => el !== before[i]);
+    expect(replaced).toHaveLength(1);
+    expect(replaced[0].textContent).toMatch(/^Section 100 edited:/);
+    expect(edited.isConnected).toBe(false);
   });
 });

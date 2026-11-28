@@ -1,5 +1,5 @@
-// Fails when the web build makes the marketing pages download editor-only code. Run after `vite build`.
-import { readFileSync } from 'node:fs';
+// Fails when the web build makes the marketing pages download editor-only code, or the preview worker needs a DOM. Run after `vite build`.
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const dist = process.argv[2] ?? 'dist';
@@ -56,4 +56,16 @@ if (failures.length) {
   console.error(failures.join('\n'));
   process.exit(1);
 }
-console.log(`check-bundle: ${seen.size} chunks load on /, none contain editor-only code.`);
+// A worker that touches the DOM throws on its first message, and the preview quietly parses on the main thread instead.
+const workers = readdirSync(join(dist, 'assets')).filter((f) => /\.worker-[^/]+\.js$/.test(f));
+const domWorkers = workers.filter((f) => /\b(document|window)\./.test(readFileSync(join(dist, 'assets', f), 'utf8')));
+if (workers.length === 0 || domWorkers.length) {
+  console.error(
+    workers.length === 0
+      ? 'check-bundle: no worker chunk found; the preview parser should build as assets/*.worker-*.js.'
+      : `check-bundle: worker chunks use the DOM: ${domWorkers.join(', ')}`,
+  );
+  process.exit(1);
+}
+
+console.log(`check-bundle: ${seen.size} chunks load on /, none contain editor-only code; ${workers.length} worker chunk runs without a DOM.`);

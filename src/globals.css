@@ -203,6 +203,7 @@ html.light-theme {
   }
   .preview-pane {
     @apply overflow-auto h-full bg-editor-bg;
+    contain: strict;
   }
   .status-bar {
     @apply flex items-center justify-between px-4 py-1 text-xs border-t border-border bg-editor-surface text-theme-text-muted;

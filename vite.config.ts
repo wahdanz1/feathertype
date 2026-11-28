@@ -126,11 +126,25 @@ function webApp(mode: string): Plugin[] {
   ];
 }
 
+// decode-named-character-reference's "browser" build decodes through the DOM, which a worker does not have.
+function workerSafeEntities(): Plugin {
+  return {
+    name: "feathertype-worker-safe-entities",
+    enforce: "pre",
+    async resolveId(source, importer, options) {
+      if (source !== "decode-named-character-reference") return null;
+      const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
+      return resolved && { ...resolved, id: resolved.id.replace(/index\.dom\.js$/, "index.js") };
+    },
+  };
+}
+
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(async ({ mode }) => ({
   plugins: [react(), tailwindcss(), prePaintTheme(), chunkGraph(), ...webApp(mode)],
+  worker: { plugins: () => [workerSafeEntities()] },
 
   build: {
     rollupOptions: {

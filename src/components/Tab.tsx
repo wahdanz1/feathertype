@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useEditorStore } from '../store/useEditorStore';
+import { withHint } from '../utils/shortcuts';
 
 interface TabProps {
   tabId: string;
@@ -123,7 +124,7 @@ export function Tab({ tabId, isActive }: TabProps) {
       <button
         onClick={(e) => { e.stopPropagation(); closeTab(tabId); }}
         className={`tab-close shrink-0 ${isActive ? 'opacity-100' : ''}`}
-        title={`Close ${title}`}
+        title={isActive ? withHint(`Close ${title}`, 'closeTab') : `Close ${title}`}
         aria-hidden
         tabIndex={-1}
       >

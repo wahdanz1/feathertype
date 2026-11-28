@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useEditorStore } from '../store/useEditorStore';
 import { Tab } from './Tab';
 import { LuPlus } from 'react-icons/lu';
+import { withHint } from '../utils/shortcuts';
 
 export function TabBar() {
   const tabIds = useEditorStore(useShallow((s) => s.tabs.map((t) => t.id)));
@@ -39,7 +40,7 @@ export function TabBar() {
       <button
         onClick={handleAddTab}
         className="flex items-center justify-center w-8 h-full transition-colors hover:bg-tab-active hover:text-theme-text-strong"
-        title="New Tab (Ctrl+N)"
+        title={withHint('New Tab', 'new')}
         aria-label="New tab"
       >
         <LuPlus size={16} aria-hidden />

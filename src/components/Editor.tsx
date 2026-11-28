@@ -13,7 +13,7 @@ import { listExtension } from '../utils/listExtension';
 import { markdownSupport } from '../utils/markdownSyntax';
 import { formattingShortcuts } from '../utils/shortcuts';
 import { editorUpdates } from '../lib/editorUpdates';
-import type { Extension } from '@codemirror/state';
+import { Prec, type Extension } from '@codemirror/state';
 
 const v = (token: string) => `var(--color-${token})`;
 
@@ -36,7 +36,6 @@ const darkTheme = EditorView.theme({
   },
   '.cm-gutters': {
     backgroundColor: v('editor-surface'),
-    color: v('editor-gutter-text'),
     border: 'none',
   },
   '.cm-activeLineGutter': {
@@ -198,14 +197,20 @@ const lightTheme = EditorView.theme({
   },
 });
 
+// Layered over the oneDark style that @uiw adds for theme="dark"; its coral and stone fall short of 4.5:1.
 const darkSyntaxHighlight = HighlightStyle.define([
-  { tag: tags.processingInstruction, color: '#4EC9B0' },
-  { tag: tags.meta, color: '#4EC9B0' },
+  { tag: [tags.heading, tags.character], color: v('syntax-coral') },
+  { tag: [tags.link, tags.meta, tags.comment], color: v('syntax-stone') },
 ]);
 
+const darkContrast = [
+  Prec.high(syntaxHighlighting(darkSyntaxHighlight)),
+  Prec.high(EditorView.theme({ '.cm-gutters': { color: v('editor-gutter-text') } })),
+];
+
 const lightSyntaxHighlight = HighlightStyle.define([
-  { tag: tags.processingInstruction, color: '#0070C0' },
-  { tag: tags.meta, color: '#0070C0' },
+  { tag: tags.processingInstruction, color: v('syntax-marker-light') },
+  { tag: tags.meta, color: v('syntax-marker-light') },
 ]);
 
 const basicSetup = {
@@ -300,7 +305,7 @@ export function Editor() {
     const list: Extension[] = [
       markdownSupport,
       formattingShortcuts,
-      syntaxHighlighting(theme === 'dark' ? darkSyntaxHighlight : lightSyntaxHighlight),
+      theme === 'dark' ? darkContrast : syntaxHighlighting(lightSyntaxHighlight),
       search({ top: false }),
       keymap.of(searchKeymap),
       listExtension,

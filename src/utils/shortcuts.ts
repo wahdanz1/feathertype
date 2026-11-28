@@ -1,7 +1,8 @@
 import { Prec, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { useEditorStore } from '../store/useEditorStore';
-import { openFile, handleSaveFile, handleSaveAsFile, isTauri } from './fileOperations';
+import { openFile, handleSaveFile, handleSaveAsFile } from './fileOperations';
+import { isTauri } from '../lib/platform';
 import { formats } from './markdownFormatting';
 
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -52,14 +53,14 @@ const formatCommands = {
 };
 
 type FormatCommand = keyof typeof formatCommands;
-export type ShortcutId = AppCommand | FormatCommand;
+type ShortcutId = AppCommand | FormatCommand;
 
-export const SHORTCUTS: Record<ShortcutId, string> = {
+const SHORTCUTS: Record<ShortcutId, string> = {
   new: 'Mod-n',
   open: 'Mod-o',
   save: 'Mod-s',
   saveAs: 'Mod-Shift-s',
-  togglePreview: 'Mod-\\',
+  togglePreview: 'Mod-Shift-p',
   lineWrap: 'Alt-z',
   zoomIn: 'Mod-=',
   zoomOut: 'Mod--',
@@ -96,7 +97,8 @@ function bindings<T extends ShortcutId>(ids: T[], extra: [string, T][] = []): [C
   return [...ids.map((id) => [SHORTCUTS[id], id] as [string, T]), ...extra].map(([spec, id]) => [parse(spec), id]);
 }
 
-const APP_BINDINGS = bindings(Object.keys(appCommands) as AppCommand[], [['Mod-+', 'zoomIn']]);
+// Mod-\ stays as an alternate; Nordic layouts need AltGr for \, so the shown binding is Mod-Shift-p.
+const APP_BINDINGS = bindings(Object.keys(appCommands) as AppCommand[], [['Mod-+', 'zoomIn'], ['Mod-\\', 'togglePreview']]);
 const FORMAT_BINDINGS = bindings(Object.keys(formatCommands) as FormatCommand[]);
 
 const ALNUM = /^[a-z0-9]$/;

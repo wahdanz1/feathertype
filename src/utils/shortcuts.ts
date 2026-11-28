@@ -137,9 +137,9 @@ function bindings<T extends ShortcutId>(ids: T[], extra: [string, T][] = []): [C
   return [...ids.map((id) => [SHORTCUTS[id], id] as [string, T]), ...extra].map(([spec, id]) => [parse(spec), id]);
 }
 
-// Mod-\ stays as an alternate; Nordic layouts need AltGr for \, so the shown binding is Mod-Shift-p.
 const APP_BINDINGS = bindings(Object.keys(appCommands) as AppCommand[], [
   ['Mod-+', 'zoomIn'],
+  // Kept as an alternate: Nordic layouts need AltGr for \, so the shown binding is Mod-Shift-p.
   ['Mod-\\', 'togglePreview'],
   ['Mod-PageDown', 'nextTab'],
   ['Mod-PageUp', 'previousTab'],

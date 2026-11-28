@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, transformWithEsbuild, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
@@ -30,8 +31,18 @@ function prePaintTheme(): Plugin {
       mode = config.mode;
     },
     configureServer(server) {
+      // Compiled ahead of the first request: the page cannot paint while it waits for this script.
+      const recompile = () => {
+        const next = compile();
+        next.catch(() => {});
+        return next;
+      };
+      let compiled = recompile();
+      server.watcher.on("change", (file) => {
+        if (resolve(file) === THEME_SOURCE) compiled = recompile();
+      });
       server.middlewares.use(`/${THEME_SCRIPT}`, (_req, res, next) => {
-        compile().then((code) => {
+        compiled.then((code) => {
           res.setHeader("Content-Type", "text/javascript");
           res.end(code);
         }, next);

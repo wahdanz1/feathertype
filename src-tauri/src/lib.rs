@@ -1,3 +1,5 @@
+use tauri::webview::PageLoadEvent;
+
 // File I/O commands for FeatherType
 #[tauri::command]
 async fn read_file(path: String) -> Result<String, String> {
@@ -28,6 +30,12 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        // The window starts hidden (tauri.conf.json) so the webview's blank default page never shows in the wrong theme.
+        .on_page_load(|webview, payload| {
+            if payload.event() == PageLoadEvent::Finished {
+                let _ = webview.window().show();
+            }
+        })
         .invoke_handler(tauri::generate_handler![read_file, read_file_binary, write_file, write_file_binary])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

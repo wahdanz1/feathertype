@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { useEditorStore } from '../store/useEditorStore';
+import { flushPersistedState, useEditorStore } from '../store/useEditorStore';
 import {
   THEME_STORAGE_KEY,
   detectTauri,
@@ -44,6 +44,16 @@ describe('readPersistedTheme', () => {
 
   it('uses the same key the store persists under', () => {
     expect(useEditorStore.persist.getOptions().name).toBe(THEME_STORAGE_KEY);
+  });
+
+  it.each(['light', 'dark'] as const)('reads %s from what the store writes, matching the rehydrated store', async (theme) => {
+    useEditorStore.setState({ theme });
+    flushPersistedState();
+    expect(readPersistedTheme(window)).toBe(theme);
+
+    useEditorStore.setState({ theme: theme === 'light' ? 'dark' : 'light' });
+    await useEditorStore.persist.rehydrate();
+    expect(useEditorStore.getState().theme).toBe(theme);
   });
 });
 
